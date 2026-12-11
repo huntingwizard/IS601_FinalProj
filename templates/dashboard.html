@@ -54,6 +54,8 @@
           <option value="subtraction">Subtraction</option>
           <option value="multiplication">Multiplication</option>
           <option value="division">Division</option>
+          <option value="modulus">Modulus</option>
+          <option value="exponentiation">Exponentiation</option>
         </select>
       </div>
       <!-- Inputs -->
@@ -408,10 +410,10 @@ document.addEventListener('DOMContentLoaded', function() {
     const parsed = parseNumberList(document.getElementById('calcInputs').value);
     const inputs = parsed.numbers || [];
     const selectedType = document.getElementById('calcType').value;
-    const divisionByZero = selectedType === 'division' && inputs.slice(1).some(n => n === 0);
+    const rule = parsed.error ? null : validateCalculation(selectedType, inputs);
 
-    if (parsed.error || divisionByZero) {
-      showError(parsed.error || 'Division by zero is not allowed.');
+    if (parsed.error || rule) {
+      showError(parsed.error || rule);
       
       // Highlight the input field with an error state
       const inputField = document.getElementById('calcInputs');
