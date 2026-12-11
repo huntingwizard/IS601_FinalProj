@@ -97,3 +97,26 @@ def test_calculation_response_valid():
     assert calc_response.type == "subtraction"
     assert calc_response.inputs == [20, 5]
     assert calc_response.result == 15.5
+
+
+@pytest.mark.parametrize("calc_type", ["modulus", "exponentiation", "MODULUS", "Exponentiation"])
+def test_calculation_create_accepts_new_types(calc_type):
+    """Test that the new calculation types are accepted and normalized to lowercase."""
+    calc = CalculationCreate(type=calc_type, inputs=[10, 3], user_id=uuid4())
+    assert calc.type == calc_type.lower()
+
+def test_calculation_create_modulus_by_zero():
+    """Test CalculationCreate rejects a zero divisor for modulus."""
+    with pytest.raises(ValidationError) as exc_info:
+        CalculationCreate(type="modulus", inputs=[10, 3, 0], user_id=uuid4())
+    assert "modulus by zero" in str(exc_info.value).lower()
+
+def test_calculation_create_modulus_zero_dividend_is_allowed():
+    """Test that zero is fine as the first value, because it is the dividend."""
+    calc = CalculationCreate(type="modulus", inputs=[0, 5], user_id=uuid4())
+    assert calc.inputs == [0.0, 5.0]
+
+def test_calculation_create_exponentiation_allows_zero():
+    """Test that exponentiation has no zero-divisor rule at the schema level."""
+    calc = CalculationCreate(type="exponentiation", inputs=[5, 0], user_id=uuid4())
+    assert calc.inputs == [5.0, 0.0]
