@@ -25,3 +25,23 @@ function parseNumberList(text) {
   }
   return { numbers: parts.map(Number) };
 }
+
+// Mirrors the server-side rules so the browser can block bad input early.
+// The server still enforces them. Returns an error message, or null if valid.
+function validateCalculation(type, numbers) {
+  if (type === 'division' || type === 'modulus') {
+    if (numbers.slice(1).some((n) => n === 0)) {
+      return type === 'division' ? 'Division by zero is not allowed.' : 'Modulus by zero is not allowed.';
+    }
+  }
+  if (type === 'exponentiation') {
+    let result = numbers[0];
+    for (const exponent of numbers.slice(1)) {
+      if (result === 0 && exponent < 0) return 'Zero cannot be raised to a negative power.';
+      if (result < 0 && !Number.isInteger(exponent)) return 'A negative base needs a whole-number exponent.';
+      result = Math.pow(result, exponent);
+      if (!Number.isFinite(result)) return 'The result is too large to calculate.';
+    }
+  }
+  return null;
+}
