@@ -312,3 +312,8 @@ def test_exponentiation_invalid_inputs(a: Number, b: Number, message: str) -> No
     """Test that 'exponentiation' raises a ValueError for results that cannot be represented."""
     with pytest.raises(ValueError, match=message):
         exponentiation(a, b)
+
+def test_exponentiation_infinite_result_is_rejected() -> None:
+    """inf ** 2 is inf without an OverflowError, so the isfinite guard must catch it."""
+    with pytest.raises(ValueError, match="too large"):
+        exponentiation(float("inf"), 2)
