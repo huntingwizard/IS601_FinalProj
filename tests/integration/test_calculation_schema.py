@@ -120,3 +120,7 @@ def test_calculation_create_exponentiation_allows_zero():
     """Test that exponentiation has no zero-divisor rule at the schema level."""
     calc = CalculationCreate(type="exponentiation", inputs=[5, 0], user_id=uuid4())
     assert calc.inputs == [5.0, 0.0]
+
+def test_calculation_create_division_by_zero():
+    with pytest.raises(ValidationError, match="divide by zero"):
+        CalculationCreate(type="division", inputs=[10, 0], user_id=uuid4())

@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 import pytest
 import requests
 
-from app.models.calculation import Calculation
+from app.models.calculation import Calculation, Modulus, Exponentiation
 
 
 @pytest.fixture
@@ -225,3 +225,67 @@ def test_server_rejects_input_the_browser_blocks(base_url, body):
     r = requests.post(f"{base_url}/calculations", json=body, headers=user["headers"])
     assert r.status_code == 422
     assert requests.get(f"{base_url}/calculations", headers=user["headers"]).json() == []
+
+
+
+# ---------------------------------------------------------------------------
+# Modulus and exponentiation
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("calc_type, inputs, expected", [
+    ("modulus", [10, 3], 1),
+    ("modulus", [20, 7, 4], 2),
+    ("modulus", [-7, 3], 2),
+    ("modulus", [7.5, 2], 1.5),
+    ("exponentiation", [2, 3], 8),
+    ("exponentiation", [2, 3, 2], 64),
+    ("exponentiation", [9, 0.5], 3),
+    ("exponentiation", [2, -1], 0.5),
+    ("exponentiation", [-2, 3], -8),
+    ("exponentiation", [0, 0], 1),
+])
+def test_new_operations_compute_results(base_url, calc_type, inputs, expected):
+    user = make_user(base_url)
+    r = create(base_url, user, calc_type, inputs)
+    assert r.status_code == 201, r.text
+    assert r.json()["result"] == expected
+    assert r.json()["type"] == calc_type
+
+
+def test_new_types_load_as_their_model_subclasses(base_url, db_session):
+    user = make_user(base_url)
+    mod_id = create(base_url, user, "modulus", (10, 3)).json()["id"]
+    exp_id = create(base_url, user, "exponentiation", (2, 3)).json()["id"]
+    assert isinstance(db_session.get(Calculation, UUID(mod_id)), Modulus)
+    assert isinstance(db_session.get(Calculation, UUID(exp_id)), Exponentiation)
+
+
+@pytest.mark.parametrize("inputs", [[10, 0], [10, 3, 0]], ids=["zero-divisor", "zero-divisor-later"])
+def test_modulus_by_zero_is_rejected_by_the_schema(base_url, inputs):
+    user = make_user(base_url)
+    assert create(base_url, user, "modulus", inputs).status_code == 422
+    assert requests.get(f"{base_url}/calculations", headers=user["headers"]).json() == []
+
+
+@pytest.mark.parametrize("inputs", [[-8, 0.5], [0, -1], [10, 400]],
+                         ids=["negative-base-fractional", "zero-negative-power", "overflow"])
+def test_exponentiation_domain_errors_return_400_and_save_nothing(base_url, inputs):
+    user = make_user(base_url)
+    r = create(base_url, user, "exponentiation", inputs)
+    assert r.status_code == 400
+    assert requests.get(f"{base_url}/calculations", headers=user["headers"]).json() == []
+
+
+def test_edit_exponentiation_recomputes(base_url):
+    user = make_user(base_url)
+    calc_id = create(base_url, user, "exponentiation", (2, 3)).json()["id"]
+    r = requests.put(f"{base_url}/calculations/{calc_id}", json={"inputs": [2, 4]}, headers=user["headers"])
+    assert r.status_code == 200 and r.json()["result"] == 16
+
+
+def test_edit_modulus_to_zero_is_rejected_and_unchanged(base_url):
+    user = make_user(base_url)
+    calc_id = create(base_url, user, "modulus", (10, 3)).json()["id"]
+    r = requests.put(f"{base_url}/calculations/{calc_id}", json={"inputs": [5, 0]}, headers=user["headers"])
+    assert r.status_code == 400
+    current = requests.get(f"{base_url}/calculations/{calc_id}", headers=user["headers"]).json()
+    assert current["inputs"] == [10, 3] and current["result"] == 1
