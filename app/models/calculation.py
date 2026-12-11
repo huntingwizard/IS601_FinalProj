@@ -22,6 +22,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import relationship, declared_attr
 from sqlalchemy.ext.declarative import declared_attr
 from app.database import Base
+import math
 
 class AbstractCalculation:
     """
@@ -178,6 +179,8 @@ class AbstractCalculation:
             'subtraction': Subtraction,
             'multiplication': Multiplication,
             'division': Division,
+            'modulus': Modulus,
+            'exponentiation': Exponentiation,
         }
         calculation_class = calculation_classes.get(calculation_type.lower())
         if not calculation_class:
@@ -353,4 +356,56 @@ class Division(Calculation):
             if value == 0:
                 raise ValueError("Cannot divide by zero.")
             result /= value
+        return result
+
+class Modulus(Calculation):
+    """
+    Modulus (remainder) calculation, applied left to right.
+    Example: [20, 7, 4] -> (20 % 7) % 4 = 2. The result takes the sign of the divisor,
+    so [-7, 3] -> 2 (Python semantics).
+    """
+    __mapper_args__ = {"polymorphic_identity": "modulus"}
+
+    def get_result(self) -> float:
+        if not isinstance(self.inputs, list):
+            raise ValueError("Inputs must be a list of numbers.")
+        if len(self.inputs) < 2:
+            raise ValueError("Inputs must be a list with at least two numbers.")
+        result = self.inputs[0]
+        for value in self.inputs[1:]:
+            if value == 0:
+                raise ValueError("Cannot take modulus by zero.")
+            result %= value
+        return result
+
+
+class Exponentiation(Calculation):
+    """
+    Exponentiation, applied left to right. Example: [2, 3, 2] -> (2 ** 3) ** 2 = 64.
+
+    Guards against results Python or the database cannot represent:
+    - a negative base with a fractional exponent (Python returns a complex number)
+    - zero raised to a negative power (division by zero)
+    - overflow to infinity (not valid JSON and not storable as a normal float)
+    """
+    __mapper_args__ = {"polymorphic_identity": "exponentiation"}
+
+    def get_result(self) -> float:
+        if not isinstance(self.inputs, list):
+            raise ValueError("Inputs must be a list of numbers.")
+        if len(self.inputs) < 2:
+            raise ValueError("Inputs must be a list with at least two numbers.")
+        result = float(self.inputs[0])
+        for value in self.inputs[1:]:
+            exponent = float(value)
+            if result == 0 and exponent < 0:
+                raise ValueError("Zero cannot be raised to a negative power.")
+            if result < 0 and not exponent.is_integer():
+                raise ValueError("A negative base needs a whole-number exponent.")
+            try:
+                result = result ** exponent
+            except OverflowError:
+                raise ValueError("The result is too large to calculate.")
+            if not math.isfinite(result):
+                raise ValueError("The result is too large to calculate.")
         return result
