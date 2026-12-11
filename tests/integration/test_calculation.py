@@ -257,3 +257,33 @@ def test_calculation_factory_exponentiation():
     )
     assert isinstance(calc, Exponentiation), "Factory did not return an Exponentiation instance."
     assert calc.get_result() == 8, "Incorrect exponentiation result."
+
+ALL_MODELS = [Addition, Subtraction, Multiplication, Division, Modulus, Exponentiation]
+
+
+@pytest.mark.parametrize("model", ALL_MODELS)
+def test_every_model_rejects_non_list_inputs(model):
+    with pytest.raises(ValueError, match="Inputs must be a list of numbers."):
+        model(user_id=dummy_user_id(), inputs="not-a-list").get_result()
+
+
+@pytest.mark.parametrize("model", ALL_MODELS)
+def test_every_model_requires_two_inputs(model):
+    with pytest.raises(ValueError, match="at least two numbers"):
+        model(user_id=dummy_user_id(), inputs=[1]).get_result()
+
+
+def test_base_calculation_get_result_is_abstract():
+    with pytest.raises(NotImplementedError):
+        Calculation(user_id=dummy_user_id(), inputs=[1, 2]).get_result()
+
+
+def test_calculation_repr():
+    calc = Addition(user_id=dummy_user_id(), inputs=[1, 2])
+    assert "inputs=[1, 2]" in repr(calc)
+
+
+def test_exponentiation_infinite_result_is_rejected():
+    calc = Exponentiation(user_id=dummy_user_id(), inputs=[float("inf"), 2])
+    with pytest.raises(ValueError, match="too large"):
+        calc.get_result()
