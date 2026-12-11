@@ -103,3 +103,24 @@ def test_get_current_active_user_inactive(mock_verify_token):
 
     assert exc_info.value.status_code == status.HTTP_400_BAD_REQUEST
     assert exc_info.value.detail == "Inactive user"
+
+def test_get_current_user_minimal_dict_payload(mock_verify_token):
+    mock_verify_token.return_value = {"sub": str(uuid4())}
+    user = get_current_user(token="t")
+    assert isinstance(user, UserResponse) and user.username == "unknown"
+
+
+def test_get_current_user_uuid_payload(mock_verify_token):
+    uid = uuid4()
+    mock_verify_token.return_value = uid
+    user = get_current_user(token="t")
+    assert user.id == uid and user.username == "unknown"
+
+
+@pytest.mark.parametrize("payload", ["a-string", {"username": "missing-other-fields"}],
+                         ids=["unsupported-type", "incomplete-full-payload"])
+def test_get_current_user_bad_payloads_return_401(mock_verify_token, payload):
+    mock_verify_token.return_value = payload
+    with pytest.raises(HTTPException) as exc:
+        get_current_user(token="t")
+    assert exc.value.status_code == status.HTTP_401_UNAUTHORIZED
