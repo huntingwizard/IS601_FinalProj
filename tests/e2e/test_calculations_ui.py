@@ -264,3 +264,47 @@ def test_cannot_open_another_users_calculation(signed_in_page, base_url, path):
 def test_view_page_handles_missing_or_malformed_id(signed_in_page, base_url, calc_id):
     signed_in_page.goto(f"{base_url}/dashboard/view/{calc_id}")
     expect(signed_in_page.locator("#errorState")).to_be_visible()
+
+# ---------------------------------------------------------------------------
+# Modulus and exponentiation
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("calc_type, inputs, expected", [
+    ("modulus", "10, 3", "1"),
+    ("modulus", "20, 7, 4", "2"),
+    ("exponentiation", "2, 3", "8"),
+    ("exponentiation", "2, 3, 2", "64"),
+])
+def test_add_new_operation(signed_in_page, base_url, user, calc_type, inputs, expected):
+    page = signed_in_page
+    page.goto(f"{base_url}/dashboard")
+    add_via_form(page, calc_type, inputs)
+
+    expect(page.locator("#successMessage")).to_have_text(f"Calculation complete: {expected}")
+    rows = page.locator("#calculationsTable tr:has(.delete-calc)")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text(calc_type)
+    assert api_list(base_url, user)[0]["result"] == float(expected)
+
+
+def test_view_page_shows_operator_symbol(signed_in_page, base_url, user):
+    calc = api_create(base_url, user, "exponentiation", (2, 3))
+    signed_in_page.goto(f"{base_url}/dashboard/view/{calc['id']}")
+    expect(signed_in_page.locator("#calcDetails .text-3xl")).to_have_text("8")
+    expect(signed_in_page.locator("#calculationVisual")).to_contain_text("^")
+
+
+def test_edit_modulus_shows_preview_and_saves(signed_in_page, base_url, user):
+    calc_id = api_create(base_url, user, "modulus", (10, 3))["id"]
+    page = signed_in_page
+    page.goto(f"{base_url}/dashboard/edit/{calc_id}")
+    expect(page.locator("#calcType")).to_have_value("modulus")
+
+    page.fill("#calcInputs", "17, 6")
+    expect(page.locator("#previewResult .text-2xl")).to_have_text("5")
+    page.click('#editCalculationForm button[type="submit"]')
+
+    page.wait_for_url(f"{base_url}/dashboard/view/{calc_id}")
+    expect(page.locator("#calcDetails .text-3xl")).to_have_text("5")
+    stored = requests.get(f"{base_url}/calculations/{calc_id}", headers=user["headers"]).json()
+    assert stored["inputs"] == [17, 6] and stored["result"] == 5
+
