@@ -308,3 +308,40 @@ def test_edit_modulus_shows_preview_and_saves(signed_in_page, base_url, user):
     stored = requests.get(f"{base_url}/calculations/{calc_id}", headers=user["headers"]).json()
     assert stored["inputs"] == [17, 6] and stored["result"] == 5
 
+
+@pytest.mark.parametrize("calc_type, inputs, message", [
+    ("modulus", "10, 0", "Modulus by zero"),
+    ("exponentiation", "-8, 0.5", "whole-number exponent"),
+    ("exponentiation", "0, -1", "negative power"),
+    ("exponentiation", "10, 400", "too large"),
+])
+def test_form_blocks_invalid_new_operation_input(signed_in_page, base_url, user, calc_type, inputs, message):
+    page = signed_in_page
+    page.goto(f"{base_url}/dashboard")
+    add_via_form(page, calc_type, inputs)
+    expect(page.locator("#errorMessage")).to_contain_text(message)
+    assert api_list(base_url, user) == []      # nothing reached the server
+
+
+@pytest.mark.parametrize("body, expected_status", [
+    ({"type": "exponentiation", "inputs": [-8, 0.5]}, 400),
+    ({"type": "exponentiation", "inputs": [10, 400]}, 400),
+    ({"type": "modulus", "inputs": [10, 0]}, 422),
+])
+def test_server_rejects_what_the_browser_blocks(signed_in_page, base_url, user, body, expected_status):
+    page = signed_in_page
+    page.goto(f"{base_url}/dashboard")
+    # Skip the form entirely: send the request the browser would have blocked.
+    status = page.evaluate(
+        """async ([token, body]) => {
+            const r = await fetch('/calculations', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token},
+                body: JSON.stringify(body),
+            });
+            return r.status;
+        }""",
+        [user["token"], body],
+    )
+    assert status == expected_status
+    assert api_list(base_url, user) == []
