@@ -36,6 +36,8 @@ class CalculationType(str, Enum):
     SUBTRACTION = "subtraction"
     MULTIPLICATION = "multiplication"
     DIVISION = "division"
+    MODULUS = "modulus"
+    EXPONENTIATION = "exponentiation"
 
 class CalculationBase(BaseModel):
     """
@@ -126,10 +128,12 @@ class CalculationBase(BaseModel):
         """
         if len(self.inputs) < 2:
             raise ValueError("At least two numbers are required for calculation")
-        if self.type == CalculationType.DIVISION:
-            # Prevent division by zero (skip the first value as numerator)
+        if self.type in (CalculationType.DIVISION, CalculationType.MODULUS):
+            # Skip the first value: it is the dividend, not a divisor.
             if any(x == 0 for x in self.inputs[1:]):
-                raise ValueError("Cannot divide by zero")
+                if self.type == CalculationType.DIVISION:
+                    raise ValueError("Cannot divide by zero")
+                raise ValueError("Cannot take modulus by zero")
         return self
 
     model_config = ConfigDict(
