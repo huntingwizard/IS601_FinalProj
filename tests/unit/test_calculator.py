@@ -2,7 +2,7 @@
 
 import pytest  # Import the pytest framework for writing and running tests
 from typing import Union  # Import Union for type hinting multiple possible types
-from app.operations import add, subtract, multiply, divide  # Import the calculator functions from the operations module
+from app.operations import add, subtract, multiply, divide, modulus, exponentiation  # Import the calculator functions from the operations module
 
 # Define a type alias for numbers that can be either int or float
 Number = Union[int, float]
@@ -232,3 +232,83 @@ def test_divide_by_zero() -> None:
     # Assert that the exception message contains the expected error message
     assert "Cannot divide by zero!" in str(excinfo.value), \
         f"Expected error message 'Cannot divide by zero!', but got '{excinfo.value}'"
+
+# ---------------------------------------------
+# Unit Tests for the 'modulus' Function
+# ---------------------------------------------
+
+@pytest.mark.parametrize(
+    "a, b, expected",
+    [
+        (10, 3, 1),          # Test a simple remainder
+        (9, 3, 0),           # Test an exact multiple
+        (-7, 3, 2),          # Test that the sign follows the divisor
+        (7, -3, -2),         # Test a negative divisor
+        (7.5, 2, 1.5),       # Test a float dividend
+        (0, 5, 0),           # Test a zero dividend
+    ],
+    ids=[
+        "modulus_simple_remainder",
+        "modulus_exact_multiple",
+        "modulus_negative_dividend",
+        "modulus_negative_divisor",
+        "modulus_float_dividend",
+        "modulus_zero_dividend",
+    ]
+)
+def test_modulus(a: Number, b: Number, expected: Number) -> None:
+    """Test the 'modulus' function with positive, negative, and float values."""
+    result = modulus(a, b)
+    assert result == expected, f"Expected modulus({a}, {b}) to be {expected}, but got {result}"
+
+
+def test_modulus_by_zero() -> None:
+    """Test that modulus by zero raises a ValueError with a clear message."""
+    with pytest.raises(ValueError, match="modulus by zero"):
+        modulus(10, 0)
+
+
+# ---------------------------------------------
+# Unit Tests for the 'power' Function
+# ---------------------------------------------
+
+@pytest.mark.parametrize(
+    "a, b, expected",
+    [
+        (2, 3, 8),           # Test a simple power
+        (5, 0, 1),           # Test any number to the zero power
+        (0, 0, 1),           # Test zero to the zero power
+        (9, 0.5, 3),         # Test a fractional exponent (square root)
+        (2, -1, 0.5),        # Test a negative exponent
+        (-2, 3, -8),         # Test a negative base with a whole exponent
+        (-2, 2, 4),          # Test a negative base with an even exponent
+    ],
+    ids=[
+        "exponentiation_simple",
+        "exponentiation_zero_exponent",
+        "exponentiation_zero_to_zero",
+        "exponentiation_fractional_exponent",
+        "exponentiation_negative_exponent",
+        "exponentiation_negative_base_odd_exponent",
+        "exponentiation_negative_base_even_exponent",
+    ]
+)
+def test_exponentiation(a: Number, b: Number, expected: float) -> None:
+    """Test the 'exponentiation' function with whole, fractional, and negative values."""
+    result = exponentiation(a, b)
+    assert result == expected, f"Expected exponentiation({a}, {b}) to be {expected}, but got {result}"
+
+
+@pytest.mark.parametrize(
+    "a, b, message",
+    [
+        (0, -1, "Zero cannot be raised to a negative power!"),               # Zero to a negative power
+        (-8, 0.5, "whole-number exponent"),      # Negative base, fractional exponent
+        (10, 400, "too large"),                  # Overflow
+    ],
+    ids=["exponentiation_zero_negative", "exponentiation_negative_fractional", "exponentiation_overflow"]
+)
+def test_exponentiation_invalid_inputs(a: Number, b: Number, message: str) -> None:
+    """Test that 'exponentiation' raises a ValueError for results that cannot be represented."""
+    with pytest.raises(ValueError, match=message):
+        exponentiation(a, b)
