@@ -7,6 +7,8 @@ from app.models.calculation import (
     Subtraction,
     Multiplication,
     Division,
+    Modulus,
+    Exponentiation,
 )
 
 # Helper function to create a dummy user_id for testing.
@@ -122,7 +124,7 @@ def test_calculation_factory_invalid_type():
     """
     with pytest.raises(ValueError, match="Unsupported calculation type"):
         Calculation.create(
-            calculation_type='modulus',  # unsupported type
+            calculation_type='ivnalid',  # unsupported type
             user_id=dummy_user_id(),
             inputs=[10, 3],
         )
@@ -150,3 +152,108 @@ def test_invalid_inputs_for_division():
     division = Division(user_id=dummy_user_id(), inputs=[10])
     with pytest.raises(ValueError, match="Inputs must be a list with at least two numbers."):
         division.get_result()
+
+def test_modulus_get_result():
+    """
+    Test that Modulus.get_result returns the remainder, applied left to right.
+    """
+    # Expected: (20 % 7) % 4 = 6 % 4 = 2
+    modulus = Modulus(user_id=dummy_user_id(), inputs=[20, 7, 4])
+    assert modulus.get_result() == 2, "Incorrect modulus result."
+
+def test_modulus_sign_follows_divisor():
+    """
+    Test that a negative dividend gives a result with the sign of the divisor.
+    """
+    modulus = Modulus(user_id=dummy_user_id(), inputs=[-7, 3])
+    assert modulus.get_result() == 2, "Expected 2, got a different sign."
+
+def test_modulus_by_zero():
+    """
+    Test that Modulus.get_result raises ValueError when the divisor is zero.
+    """
+    modulus = Modulus(user_id=dummy_user_id(), inputs=[10, 0])
+    with pytest.raises(ValueError, match="modulus by zero"):
+        modulus.get_result()
+
+def test_invalid_inputs_for_modulus():
+    """
+    Test that fewer than two numbers, or non-list inputs, raise a ValueError.
+    """
+    with pytest.raises(ValueError, match="Inputs must be a list with at least two numbers."):
+        Modulus(user_id=dummy_user_id(), inputs=[10]).get_result()
+    with pytest.raises(ValueError, match="Inputs must be a list of numbers."):
+        Modulus(user_id=dummy_user_id(), inputs="not-a-list").get_result()
+
+def test_exponentiation_get_result():
+    """
+    Test that Exponentiation.get_result raises the first number to each power in turn.
+    """
+    # Expected: (2 ** 3) ** 2 = 64
+    exponentiation = Exponentiation(user_id=dummy_user_id(), inputs=[2, 3, 2])
+    assert exponentiation.get_result() == 64, "Incorrect exponentiation result."
+
+def test_exponentiation_fractional_and_negative_exponents():
+    """
+    Test fractional exponents (roots) and negative exponents.
+    """
+    assert Exponentiation(user_id=dummy_user_id(), inputs=[9, 0.5]).get_result() == 3
+    assert Exponentiation(user_id=dummy_user_id(), inputs=[2, -1]).get_result() == 0.5
+    assert Exponentiation(user_id=dummy_user_id(), inputs=[-2, 3]).get_result() == -8
+
+def test_exponentiation_negative_base_fractional_exponent():
+    """
+    Test that a negative base with a fractional exponent is rejected,
+    because Python would return a complex number.
+    """
+    exponentiation = Exponentiation(user_id=dummy_user_id(), inputs=[-8, 0.5])
+    with pytest.raises(ValueError, match="whole-number exponent"):
+        exponentiation.get_result()
+
+def test_exponentiation_zero_to_negative_power():
+    """
+    Test that zero raised to a negative power is rejected (division by zero).
+    """
+    exponentiation = Exponentiation(user_id=dummy_user_id(), inputs=[0, -1])
+    with pytest.raises(ValueError, match="negative power"):
+        exponentiation.get_result()
+
+def test_exponentiation_overflow():
+    """
+    Test that a result too large to represent is rejected instead of returning infinity.
+    """
+    exponentiation = Exponentiation(user_id=dummy_user_id(), inputs=[10, 400])
+    with pytest.raises(ValueError, match="too large"):
+        exponentiation.get_result()
+
+def test_invalid_inputs_for_exponentiation():
+    """
+    Test that fewer than two numbers raises a ValueError.
+    """
+    exponentiation = Exponentiation(user_id=dummy_user_id(), inputs=[2])
+    with pytest.raises(ValueError, match="Inputs must be a list with at least two numbers."):
+        exponentiation.get_result()
+
+def test_calculation_factory_modulus():
+    """
+    Test the Calculation.create factory method for modulus.
+    """
+    calc = Calculation.create(
+        calculation_type='modulus',
+        user_id=dummy_user_id(),
+        inputs=[10, 3],
+    )
+    assert isinstance(calc, Modulus), "Factory did not return a Modulus instance."
+    assert calc.get_result() == 1, "Incorrect modulus result."
+
+def test_calculation_factory_exponentiation():
+    """
+    Test the Calculation.create factory method for exponentiation, including case-insensitivity.
+    """
+    calc = Calculation.create(
+        calculation_type='EXPONENTIATION',
+        user_id=dummy_user_id(),
+        inputs=[2, 3],
+    )
+    assert isinstance(calc, Exponentiation), "Factory did not return an Exponentiation instance."
+    assert calc.get_result() == 8, "Incorrect exponentiation result."
